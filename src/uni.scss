@@ -1,0 +1,24 @@
+/* uView Plus 变量和 mixin 必须由 uni.scss 注入每个组件 */
+@import 'uview-plus/theme.scss';
+
+/* 医疗宠物主题色 */
+$u-primary: #4CAF50;
+$u-success: #66BB6A;
+$u-warning: #FFA726;
+$u-error: #EF5350;
+$u-info: #42A5F5;
+
+$primary: #4CAF50;
+$primary-light: #66BB6A;
+$primary-dark: #388E3C;
+$bg-color: #F7F8FA;
+$text-primary: #1A1A1A;
+$text-secondary: #666666;
+$text-placeholder: #999999;
+$border-color: #EEEEEE;
+$white: #FFFFFF;
+$danger: #EF5350;
+
+$page-bg: $bg-color;
+$card-radius: 16rpx;
+$safe-bottom: env(safe-area-inset-bottom);

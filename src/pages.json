@@ -1,0 +1,251 @@
+{
+  "easycom": {
+    "autoscan": true,
+    "custom": {
+      "^u--(.*)": "uview-plus/components/u-$1/u-$1.vue",
+      "^up-(.*)": "uview-plus/components/u-$1/u-$1.vue",
+      "^u-([^-].*)": "uview-plus/components/u-$1/u-$1.vue"
+    }
+  },
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "首页",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/medical/index",
+      "style": {
+        "navigationBarTitleText": "医疗"
+      }
+    },
+    {
+      "path": "pages/community/index",
+      "style": {
+        "navigationBarTitleText": "社区"
+      }
+    },
+    {
+      "path": "pages/user/profile",
+      "style": {
+        "navigationBarTitleText": "我的",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/auth/login",
+      "style": {
+        "navigationBarTitleText": "登录",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/auth/sms-login",
+      "style": {
+        "navigationBarTitleText": "验证码登录"
+      }
+    },
+    {
+      "path": "pages/auth/bind-account",
+      "style": {
+        "navigationBarTitleText": "绑定账号"
+      }
+    },
+    {
+      "path": "pages/pet/list",
+      "style": {
+        "navigationBarTitleText": "我的宠物",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/pet/detail",
+      "style": {
+        "navigationBarTitleText": "宠物详情"
+      }
+    },
+    {
+      "path": "pages/pet/edit",
+      "style": {
+        "navigationBarTitleText": "编辑宠物"
+      }
+    },
+    {
+      "path": "pages/community/detail",
+      "style": {
+        "navigationBarTitleText": "动态详情"
+      }
+    },
+    {
+      "path": "pages/community/publish",
+      "style": {
+        "navigationBarTitleText": "发帖"
+      }
+    },
+    {
+      "path": "pages/party/index",
+      "style": {
+        "navigationBarTitleText": "宠友聚会",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/party/create",
+      "style": {
+        "navigationBarTitleText": "发起聚会"
+      }
+    },
+    {
+      "path": "pages/party/detail",
+      "style": {
+        "navigationBarTitleText": "聚会大厅"
+      }
+    },
+    {
+      "path": "pages/party/chat",
+      "style": {
+        "navigationBarTitleText": "聚会聊天"
+      }
+    },
+    {
+      "path": "pages/party/pet-cards",
+      "style": {
+        "navigationBarTitleText": "宠物名片"
+      }
+    },
+    {
+      "path": "pages/party/album",
+      "style": {
+        "navigationBarTitleText": "聚会相册"
+      }
+    },
+    {
+      "path": "pages/party/review",
+      "style": {
+        "navigationBarTitleText": "聚会回顾"
+      }
+    },
+    {
+      "path": "pages/party/voice",
+      "style": {
+        "navigationBarTitleText": "语音对讲"
+      }
+    },
+    {
+      "path": "pages/venue/index",
+      "style": {
+        "navigationBarTitleText": "智能场地",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/venue/detail",
+      "style": {
+        "navigationBarTitleText": "场地详情"
+      }
+    },
+    {
+      "path": "pages/venue/report",
+      "style": {
+        "navigationBarTitleText": "上报场地"
+      }
+    },
+    {
+      "path": "pages/article/detail",
+      "style": {
+        "navigationBarTitleText": "文章详情"
+      }
+    },
+    {
+      "path": "pages/ai/chat",
+      "style": {
+        "navigationBarTitleText": "AI 助手",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/user/account",
+      "style": {
+        "navigationBarTitleText": "账号安全"
+      }
+    },
+    {
+      "path": "pages/user/favorites",
+      "style": {
+        "navigationBarTitleText": "我的收藏"
+      }
+    },
+    {
+      "path": "pages/user/settings",
+      "style": {
+        "navigationBarTitleText": "设置"
+      }
+    },
+    {
+      "path": "pages/medical/hospital",
+      "style": {
+        "navigationBarTitleText": "医院查询",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/medical/doctor",
+      "style": {
+        "navigationBarTitleText": "医生列表"
+      }
+    },
+    {
+      "path": "pages/medical/consult",
+      "style": {
+        "navigationBarTitleText": "在线咨询"
+      }
+    },
+    {
+      "path": "pages/medical/health-record",
+      "style": {
+        "navigationBarTitleText": "健康档案"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "稀有宠物",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "backgroundColor": "#F7F8FA",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#4CAF50",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "static/tabbar/home.png",
+        "selectedIconPath": "static/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/medical/index",
+        "text": "医疗",
+        "iconPath": "static/tabbar/medical.png",
+        "selectedIconPath": "static/tabbar/medical-active.png"
+      },
+      {
+        "pagePath": "pages/community/index",
+        "text": "社区",
+        "iconPath": "static/tabbar/community.png",
+        "selectedIconPath": "static/tabbar/community-active.png"
+      },
+      {
+        "pagePath": "pages/user/profile",
+        "text": "我的",
+        "iconPath": "static/tabbar/user.png",
+        "selectedIconPath": "static/tabbar/user-active.png"
+      }
+    ]
+  }
+}
