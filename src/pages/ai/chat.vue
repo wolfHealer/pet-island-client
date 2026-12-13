@@ -11,7 +11,7 @@ const appStore = useAppStore()
 const messages = ref<Message[]>([
   {
     role: 'ai',
-    content: '你好，我是稀有宠物 AI 助手。可以告诉我宠物的年龄、体重和症状，我会尽力帮你分析。'
+    content: '正在读取你的宠物档案…'
   }
 ])
 const input = ref('')
@@ -26,6 +26,9 @@ onLoad(async (query) => {
   try {
     const res = await createChatSession(petId.value, '健康咨询')
     sessionId.value = res.id
+    if (res.briefing) {
+      messages.value = [{ role: 'ai', content: res.briefing }]
+    }
   } catch {
     uni.showToast({ title: '创建会话失败', icon: 'none' })
   }

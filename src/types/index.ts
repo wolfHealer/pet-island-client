@@ -187,9 +187,10 @@ export interface HealthRecordCreate {
   date: string
 }
 
-/** AI —— POST /ai/sessions → { id }；POST /ai/chat → { answer } */
+/** AI —— POST /ai/sessions → { id, briefing }；POST /ai/chat → { answer } */
 export interface AISessionCreateResult {
   id: number
+  briefing?: string
 }
 
 export interface AIChatResult {
