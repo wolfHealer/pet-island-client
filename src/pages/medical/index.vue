@@ -5,7 +5,7 @@ const menus = [
   { title: '医院查询', desc: '查找附近宠物医院', icon: 'map', url: '/pages/medical/hospital', auth: false },
   { title: '医生列表', desc: '专科兽医在线', icon: 'account', url: '/pages/medical/doctor', auth: false },
   { title: '在线咨询', desc: '一对一专业问诊', icon: 'chat', url: '/pages/medical/consult', auth: true },
-  { title: '健康档案', desc: '疫苗·病历·检查', icon: 'file-text', url: '/pages/medical/health-record', auth: true }
+  { title: '健康档案', desc: '疫苗·体重·用药·提醒', icon: 'file-text', url: '/pages/medical/health-record', auth: true }
 ]
 
 function go(item: (typeof menus)[0]) {

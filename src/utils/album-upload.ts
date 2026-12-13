@@ -1,5 +1,5 @@
 import { confirmAlbumMedia, getAlbumUploadToken } from '@/api/album'
-import type { AlbumMediaConfirmResult, AlbumMediaType } from '@/types/album'
+import type { AlbumMediaConfirmResult, AlbumMediaType, AlbumUploadToken } from '@/types/album'
 
 const PHOTO_MAX = 20 * 1024 * 1024
 const VIDEO_MAX = 50 * 1024 * 1024
@@ -20,11 +20,15 @@ function getFileInfo(filePath: string): Promise<{ size: number }> {
   })
 }
 
-function isMockOssToken(accessKeyId?: string, securityToken?: string) {
+function isMockOssToken(token: AlbumUploadToken['oss_token']) {
+  if (!token) return true
+  if (typeof token === 'string') {
+    return token.startsWith('mock') || token.includes('STS.mock') || token === 'xxx'
+  }
   return (
-    !!accessKeyId?.startsWith('STS.mock') ||
-    !!securityToken?.startsWith('mock-') ||
-    accessKeyId === 'STS.xxx'
+    !!token.access_key_id?.startsWith('STS.mock') ||
+    !!token.security_token?.startsWith('mock-') ||
+    token.access_key_id === 'STS.xxx'
   )
 }
 
@@ -61,9 +65,9 @@ export async function uploadPartyAlbumMedia(
     file_size: info.size
   })
 
-  if (!isMockOssToken(token.oss_token?.access_key_id, token.oss_token?.security_token)) {
-    // 真 STS 需按 OSS PostObject / SDK 直传；当前环境默认走 mock confirm
-    console.warn('[album] real OSS STS received, skip native SDK and confirm mock object_key')
+  if (!isMockOssToken(token.oss_token)) {
+    // 真 STS 需按 OSS PostObject / SDK 直传；当前环境仍按凭证原样 confirm
+    console.warn('[album] real OSS STS received, skip native SDK and confirm returned object_key')
   }
 
   return confirmAlbumMedia(partyId, {

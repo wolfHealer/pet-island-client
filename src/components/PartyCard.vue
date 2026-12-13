@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { formatDistance } from '@/utils/location'
+import { memberStatusText, partyStatusText } from '@/utils/party'
 import type { PartyBrief } from '@/types/party'
 
 const props = defineProps<{
@@ -12,17 +13,11 @@ defineEmits<{
 }>()
 
 const statusText = computed(() => {
-  const map: Record<string, string> = {
-    1: '进行中',
-    2: '已结束',
-    3: '已取消',
-    INVITED: '待回复',
-    JOINED: '已参加',
-    EN_ROUTE: '路上',
-    CHECKED_IN: '已签到',
-    LEFT: '已离开'
+  if (props.party.status === 2 || props.party.status === 3) {
+    return partyStatusText(props.party.status)
   }
-  return map[props.party.my_status || props.party.status] || '进行中'
+  if (props.party.my_status) return memberStatusText(props.party.my_status)
+  return partyStatusText(props.party.status) || '进行中'
 })
 </script>
 

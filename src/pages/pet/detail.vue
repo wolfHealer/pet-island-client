@@ -1,31 +1,54 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { usePetStore } from '@/stores/pet'
-import { getPetHealthRecords } from '@/api/pet'
+import { getPetHealthRecords, updatePet } from '@/api/pet'
+import { uploadFile } from '@/api/request'
 import { requireLogin } from '@/utils/permission'
+import { chooseAndCompressImage } from '@/utils/platform'
 import { SPECIES_LABEL, VACCINE_LABEL } from '@/utils/party'
+import { ACTIVITY_LABEL, HEALTH_TYPE_LABEL, LIFE_STATUS_LABEL } from '@/utils/pet-health'
 import HealthCard from '@/components/HealthCard.vue'
 import type { HealthRecord, Pet } from '@/types'
 
 const petStore = usePetStore()
+const petId = ref(0)
 const pet = ref<Pet | null>(null)
 const health = ref<HealthRecord[]>([])
 
 const avatar = computed(() => pet.value?.avatar_url || pet.value?.avatar || '/static/default-pet.png')
 const photos = computed(() => pet.value?.photos || [])
+const lifeStatus = computed(() => pet.value?.status ?? 1)
+const activityText = computed(() => ACTIVITY_LABEL[pet.value?.activity_level ?? 2] || '中')
 
 onLoad(async (query) => {
   if (!requireLogin()) return
-  const id = Number(query?.id)
-  if (!id) return
+  petId.value = Number(query?.id)
+  await loadDetail()
+})
+
+onShow(async () => {
+  if (!petId.value) return
+  if (!pet.value) {
+    await loadDetail()
+    return
+  }
   try {
-    pet.value = await petStore.fetchDetail(id)
-    health.value = await getPetHealthRecords(id)
+    pet.value = await petStore.fetchDetail(petId.value)
+  } catch {
+    // ignore
+  }
+})
+
+async function loadDetail() {
+  if (!petId.value) return
+  try {
+    pet.value = await petStore.fetchDetail(petId.value)
+    health.value = await getPetHealthRecords(petId.value)
   } catch {
     uni.showToast({ title: '加载失败', icon: 'none' })
   }
-})
+}
 
 function speciesText(species?: string) {
   if (!species) return '-'
@@ -37,9 +60,31 @@ function previewPhoto(index: number) {
   uni.previewImage({ urls, current: urls[index] || urls[0] })
 }
 
+async function onChangeAvatar() {
+  if (!pet.value) return
+  try {
+    const paths = await chooseAndCompressImage(1)
+    uni.showLoading({ title: '上传中...', mask: true })
+    const result = await uploadFile(paths[0], { type: 'pet_image' })
+    const updated = await updatePet(pet.value.id, { avatar: result.url })
+    pet.value = updated
+    await petStore.fetchList(true)
+    uni.hideLoading()
+    uni.showToast({ title: '头像已更新', icon: 'success' })
+  } catch {
+    uni.hideLoading()
+  }
+}
+
 function goEdit() {
   if (!pet.value) return
   uni.navigateTo({ url: `/pages/pet/edit?id=${pet.value.id}` })
+}
+
+function goHealth(tab?: string) {
+  if (!pet.value) return
+  const extra = tab ? `&tab=${tab}` : ''
+  uni.navigateTo({ url: `/pages/pet/health?id=${pet.value.id}${extra}` })
 }
 
 function goAI() {
@@ -51,10 +96,12 @@ function goAI() {
 <template>
   <view class="page detail" v-if="pet">
     <view class="hero">
-      <image class="hero__avatar" :src="avatar" mode="aspectFill" @tap="previewPhoto(0)" />
+      <image class="hero__avatar" :src="avatar" mode="aspectFill" @tap="onChangeAvatar" />
+      <text class="hero__avatar-tip">点击更换头像</text>
       <view class="hero__name-row">
         <text class="hero__name">{{ pet.name }}</text>
         <text v-if="pet.is_default" class="badge">默认名片</text>
+        <text v-if="lifeStatus !== 1" class="badge badge--muted">{{ LIFE_STATUS_LABEL[lifeStatus] }}</text>
       </view>
       <text class="hero__meta">
         {{ speciesText(pet.species) }} · {{ pet.breed || '品种未填' }}
@@ -97,19 +144,51 @@ function goAI() {
           <text>疫苗摘要</text>
           <text>{{ VACCINE_LABEL[pet.vaccine_status || 0] }}</text>
         </view>
+        <view class="info-row"><text>活跃度</text><text>{{ activityText }}</text></view>
+        <view class="info-row"><text>档案状态</text><text>{{ LIFE_STATUS_LABEL[lifeStatus] }}</text></view>
+        <view class="info-row"><text>芯片号</text><text>{{ pet.microchip_no || '-' }}</text></view>
+      </view>
+    </view>
+
+    <view class="section" v-if="pet.allergies?.length || pet.chronic_conditions?.length">
+      <text class="section__title">健康备注</text>
+      <view class="info-card">
+        <view v-if="pet.allergies?.length" class="note">
+          <text class="note__label">过敏源</text>
+          <view class="tags tags--left">
+            <text v-for="tag in pet.allergies" :key="tag" class="tag">{{ tag }}</text>
+          </view>
+        </view>
+        <view v-if="pet.chronic_conditions?.length" class="note">
+          <text class="note__label">慢性病</text>
+          <view class="tags tags--left">
+            <text v-for="tag in pet.chronic_conditions" :key="tag" class="tag">{{ tag }}</text>
+          </view>
+        </view>
       </view>
     </view>
 
     <view class="section">
-      <text class="section__title">健康档案</text>
+      <view class="section__head" @tap="goHealth()">
+        <text class="section__title">健康档案</text>
+        <text class="section__more">疫苗·体重·用药·提醒</text>
+      </view>
+      <view class="hub">
+        <view class="hub__item" @tap="goHealth('record')">体检</view>
+        <view class="hub__item" @tap="goHealth('vaccine')">疫苗</view>
+        <view class="hub__item" @tap="goHealth('weight')">体重</view>
+        <view class="hub__item" @tap="goHealth('med')">用药</view>
+        <view class="hub__item" @tap="goHealth('remind')">提醒</view>
+      </view>
       <HealthCard
-        v-for="item in health"
+        v-for="item in health.slice(0, 3)"
         :key="item.id"
         :title="item.title"
-        :desc="item.content || item.type"
+        :desc="HEALTH_TYPE_LABEL[item.type] || item.type"
         :date="item.date"
+        :status-color="item.type === 'disease' ? '#EF5350' : '#4CAF50'"
       />
-      <view v-if="!health.length" class="empty-tip">暂无健康记录</view>
+      <view v-if="!health.length" class="empty-tip">暂无体检或疾病记录</view>
     </view>
 
     <view class="actions safe-bottom">
@@ -133,6 +212,12 @@ function goAI() {
     border-radius: 50%;
     background: #eee;
     border: 6rpx solid #fff;
+  }
+
+  &__avatar-tip {
+    margin-top: 10rpx;
+    font-size: 22rpx;
+    color: $primary;
   }
 
   &__name-row {
@@ -166,6 +251,11 @@ function goAI() {
   background: rgba(76, 175, 80, 0.12);
   border-radius: 16rpx;
   font-size: 20rpx;
+
+  &--muted {
+    color: $text-secondary;
+    background: rgba(0, 0, 0, 0.06);
+  }
 }
 
 .tags {
@@ -174,6 +264,11 @@ function goAI() {
   justify-content: center;
   gap: 10rpx;
   margin-top: 16rpx;
+
+  &--left {
+    justify-content: flex-start;
+    margin-top: 8rpx;
+  }
 }
 
 .tag {
@@ -192,6 +287,35 @@ function goAI() {
     font-size: 30rpx;
     font-weight: 600;
     margin-bottom: 16rpx;
+  }
+
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  &__more {
+    font-size: 22rpx;
+    color: $primary;
+  }
+}
+
+.hub {
+  display: flex;
+  gap: 12rpx;
+  margin-bottom: 16rpx;
+
+  &__item {
+    flex: 1;
+    height: 64rpx;
+    border-radius: 16rpx;
+    background: $white;
+    color: $primary;
+    font-size: 22rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 }
 
@@ -230,6 +354,20 @@ function goAI() {
   }
 
   text:last-child {
+    color: $text-secondary;
+  }
+}
+
+.note {
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid $border-color;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &__label {
+    font-size: 24rpx;
     color: $text-secondary;
   }
 }

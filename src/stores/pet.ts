@@ -10,7 +10,13 @@ function toListItem(pet: Pet): PetListItem {
     id: pet.id || pet.pet_id || 0,
     name: pet.name,
     breed: pet.breed,
-    avatar: pet.avatar_url || pet.avatar
+    avatar: pet.avatar_url || pet.avatar,
+    status: pet.status,
+    activity_level: pet.activity_level,
+    allergies: pet.allergies,
+    chronic_conditions: pet.chronic_conditions,
+    microchip_no: pet.microchip_no,
+    weight: pet.weight
   }
 }
 

@@ -85,11 +85,17 @@ export interface DeviceInfo {
   push_token?: string | null
 }
 
-/** 宠物物种：dog / cat / bird / rabbit / other */
-export type PetSpecies = 'dog' | 'cat' | 'bird' | 'rabbit' | 'other' | string
+/** 宠物物种：仅 dog / cat / other */
+export type PetSpecies = 'dog' | 'cat' | 'other' | string
 
 /** 疫苗状态摘要：0 未接种 / 1 部分接种 / 2 已完成 */
 export type VaccineStatus = 0 | 1 | 2
+
+/** 活跃度：1 低 / 2 中 / 3 高 */
+export type PetActivityLevel = 1 | 2 | 3
+
+/** 档案状态：1 在世 / 2 去世 / 3 送养 */
+export type PetLifeStatus = 1 | 2 | 3
 
 /** GET /pets 列表项 */
 export interface PetListItem {
@@ -97,6 +103,12 @@ export interface PetListItem {
   name: string
   breed?: string | null
   avatar?: string | null
+  status?: PetLifeStatus
+  activity_level?: PetActivityLevel
+  allergies?: string[]
+  chronic_conditions?: string[]
+  microchip_no?: string | null
+  weight?: number | null
 }
 
 export interface PetPayload {
@@ -114,6 +126,11 @@ export interface PetPayload {
   is_neutered?: boolean
   vaccine_status?: VaccineStatus
   is_default?: boolean
+  allergies?: string[]
+  chronic_conditions?: string[]
+  activity_level?: PetActivityLevel
+  status?: PetLifeStatus
+  microchip_no?: string
 }
 
 /** GET /pets/{id}、GET /pets/mine —— gender: 0未知 1公 2母 */
@@ -135,6 +152,11 @@ export interface Pet {
   is_neutered?: boolean
   vaccine_status?: VaccineStatus
   is_default?: boolean
+  allergies?: string[]
+  chronic_conditions?: string[]
+  activity_level?: PetActivityLevel
+  status?: PetLifeStatus
+  microchip_no?: string | null
 }
 
 export interface MyPetsResult {
@@ -147,8 +169,8 @@ export interface PetCreateResult {
   pet_id?: number
 }
 
-/** 健康记录 type: vaccine | disease | check */
-export type HealthRecordType = 'vaccine' | 'disease' | 'check' | string
+/** 健康记录 type：仅 disease（疾病）/ check（体检）；疫苗走 /vaccines */
+export type HealthRecordType = 'disease' | 'check'
 
 export interface HealthRecord {
   id: number

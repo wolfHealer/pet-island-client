@@ -15,6 +15,15 @@ import { useAuthStore } from '@/stores/auth'
 import { usePartyStore } from '@/stores/party'
 import { getCurrentLocation } from '@/utils/location'
 import { PartySocket } from '@/utils/party-socket'
+import {
+  canPartyChat,
+  formatCountdown,
+  formatPartyTime,
+  isHallMember,
+  memberStatusText,
+  partyStatusText,
+  SPECIES_LABEL
+} from '@/utils/party'
 import type { PartyBrief, PartySocketEvent } from '@/types/party'
 
 const authStore = useAuthStore()
@@ -33,27 +42,19 @@ const isCreator = computed(
 )
 const myStatus = computed(() => party.value?.my_status || null)
 const isActive = computed(() => party.value?.status === 1)
-const canEnterHall = computed(() =>
-  isActive.value && ['JOINED', 'EN_ROUTE', 'CHECKED_IN'].includes(myStatus.value || '')
-)
-const isHallMember = computed(() =>
-  ['JOINED', 'EN_ROUTE', 'CHECKED_IN'].includes(myStatus.value || '')
-)
-const canOpenAlbum = computed(() => myStatus.value === 'CHECKED_IN')
-const canOpenReview = computed(() => party.value?.status === 2 && isHallMember.value)
+const hallMember = computed(() => isHallMember(myStatus.value))
+const canChat = computed(() => isActive.value && canPartyChat(myStatus.value))
+const canUploadAlbum = computed(() => myStatus.value === 'CHECKED_IN')
+const canOpenReview = computed(() => party.value?.status === 2 && hallMember.value)
+const countdownText = computed(() => formatCountdown(party.value?.countdown_seconds))
+const petFilterText = computed(() => {
+  const filter = party.value?.pet_type_filter
+  if (!filter) return '不限宠物'
+  return SPECIES_LABEL[filter] || filter
+})
 const statusText = computed(() => {
-  const map: Record<string, string> = {
-    1: '进行中',
-    2: '已结束',
-    3: '已取消',
-    INVITED: '待回复邀请',
-    JOINED: '已参加',
-    EN_ROUTE: '正在路上',
-    CHECKED_IN: '已签到',
-    REJECTED: '已拒绝',
-    LEFT: '已离开'
-  }
-  return map[myStatus.value || party.value?.status || fallback.value?.status || ''] || '进行中'
+  if (myStatus.value) return memberStatusText(myStatus.value)
+  return partyStatusText(party.value?.status || fallback.value?.status)
 })
 
 const markers = computed(() => {
@@ -106,7 +107,7 @@ onHide(closeSocket)
 onUnload(closeSocket)
 
 function connectSocket() {
-  if (!canEnterHall.value || socket) return
+  if (!isActive.value || !hallMember.value || socket) return
   socket = new PartySocket(id.value, onSocketEvent, (value) => {
     connected.value = value
   })
@@ -119,18 +120,22 @@ function closeSocket() {
 }
 
 function onSocketEvent(event: PartySocketEvent) {
-  partyStore.applySocketEvent(event)
+  partyStore.applySocketEvent(event, authStore.user?.id)
   if (event.event === 'error') {
     uni.showToast({ title: event.message, icon: 'none' })
   }
   if (event.event === 'party_status' && event.status === 2) {
     uni.showToast({ title: '聚会已结束，可查看回顾', icon: 'none' })
   }
+  if (event.event === 'party_status' && event.status === 3) {
+    uni.showToast({ title: '聚会已取消', icon: 'none' })
+    closeSocket()
+  }
 }
 
 async function refresh() {
   await partyStore.fetchDetail(id.value)
-  if (canEnterHall.value) connectSocket()
+  if (isActive.value && hallMember.value) connectSocket()
 }
 
 async function runAction(action: () => Promise<unknown>, success: string) {
@@ -163,9 +168,18 @@ async function onCheckin() {
   if (acting.value) return
   try {
     const location = await getCurrentLocation()
-    await runAction(() => checkinParty(id.value, { ...location, auto: false }), '签到成功')
+    acting.value = true
+    const result = await checkinParty(id.value, { ...location, auto: false })
+    socket?.sendStatus('CHECKED_IN', { ...location, auto: false })
+    uni.showToast({
+      title: `签到成功，距场地 ${Math.round(result.distance_m)} 米`,
+      icon: 'none'
+    })
+    await refresh()
   } catch {
-    // location helper handles message
+    // request / location handles message
+  } finally {
+    acting.value = false
   }
 }
 
@@ -210,8 +224,8 @@ async function onInvite() {
     .split(/[,，\s]+/)
     .map(Number)
     .filter((value) => Number.isInteger(value) && value > 0)
-  if (!ids.length) {
-    uni.showToast({ title: '请输入用户 ID', icon: 'none' })
+  if (!ids.length || ids.length > 50) {
+    uni.showToast({ title: '请输入 1–50 个用户 ID', icon: 'none' })
     return
   }
   try {
@@ -236,10 +250,22 @@ async function reportRealtimeLocation() {
 }
 
 function goChat() {
+  if (!canChat.value) {
+    uni.showToast({ title: '参加后才能聊天', icon: 'none' })
+    return
+  }
   uni.navigateTo({ url: `/pages/party/chat?id=${id.value}` })
 }
 
+function goMembers() {
+  uni.navigateTo({ url: `/pages/party/members?id=${id.value}` })
+}
+
 function goModule(path: string) {
+  if (!hallMember.value) {
+    uni.showToast({ title: '进入大厅后才能查看', icon: 'none' })
+    return
+  }
   uni.navigateTo({ url: `${path}?id=${id.value}` })
 }
 </script>
@@ -262,21 +288,25 @@ function goModule(path: string) {
         </view>
         <text class="summary__location">{{ party.location_name }}</text>
         <text v-if="party.description" class="summary__desc">{{ party.description }}</text>
+        <text v-if="countdownText" class="summary__desc">{{ countdownText }}</text>
         <view class="summary__meta">
           <text>{{ party.member_count }}/{{ party.max_members }} 人</text>
           <text>{{ party.visibility === 'public' ? '公开聚会' : '仅限邀请' }}</text>
+          <text>范围 {{ party.radius / 1000 }}km</text>
+          <text>{{ petFilterText }}</text>
+          <text v-if="party.start_time">{{ formatPartyTime(party.start_time) }}</text>
           <text>{{ connected ? '实时已连接' : '实时未连接' }}</text>
         </view>
       </view>
 
-      <view v-if="isHallMember" class="modules">
+      <view v-if="hallMember" class="modules">
         <view class="module" @tap="goModule('/pages/party/pet-cards')">
           <text class="module__icon">🐾</text>
           <text>宠物名片</text>
         </view>
         <view class="module" @tap="goModule('/pages/party/album')">
           <text class="module__icon">📷</text>
-          <text>{{ canOpenAlbum ? '聚会相册' : '相册(需签到)' }}</text>
+          <text>{{ canUploadAlbum ? '聚会相册' : '相册(需签到上传)' }}</text>
         </view>
         <view v-if="isActive" class="module" @tap="goModule('/pages/party/voice')">
           <text class="module__icon">🎙️</text>
@@ -291,9 +321,12 @@ function goModule(path: string) {
       <view class="members">
         <view class="section-head">
           <text>成员动态</text>
-          <text v-if="canEnterHall" class="link" @tap="reportRealtimeLocation">更新位置</text>
+          <view class="section-head__ops">
+            <text class="link" @tap="goMembers">全部 ›</text>
+            <text v-if="canChat" class="link" @tap="reportRealtimeLocation">更新位置</text>
+          </view>
         </view>
-        <view v-for="member in party.members" :key="member.user_id" class="member">
+        <view v-for="member in party.members.slice(0, 8)" :key="member.user_id" class="member">
           <image
             class="member__avatar"
             :src="member.avatar || '/static/default-avatar.png'"
@@ -302,7 +335,7 @@ function goModule(path: string) {
           <view class="member__info">
             <text>{{ member.nickname || `用户${member.user_id}` }}</text>
             <text class="member__sub">
-              {{ member.status }}
+              {{ memberStatusText(member.status) }}
               <template v-if="member.eta_minutes != null"> · 约 {{ member.eta_minutes }} 分钟</template>
             </text>
           </view>
@@ -311,7 +344,7 @@ function goModule(path: string) {
       </view>
 
       <view v-if="showInvite" class="invite-box">
-        <input v-model="inviteIds" placeholder="用户 ID，多个用逗号分隔" />
+        <input v-model="inviteIds" placeholder="用户 ID，1–50 个，逗号分隔" />
         <view class="invite-box__btn" @tap="onInvite">发送邀请</view>
       </view>
 
@@ -324,11 +357,11 @@ function goModule(path: string) {
           class="btn primary"
           @tap="onCheckin"
         >
-          签到
+          签到(50米内)
         </view>
-        <view v-if="canEnterHall" class="btn ghost" @tap="goChat">聊天</view>
+        <view v-if="canChat" class="btn ghost" @tap="goChat">聊天</view>
         <view v-if="canOpenReview" class="btn ghost" @tap="goModule('/pages/party/review')">回顾</view>
-        <view v-if="canEnterHall && !isCreator" class="btn danger" @tap="onLeave">离开</view>
+        <view v-if="canChat && !isCreator" class="btn danger" @tap="onLeave">离开</view>
         <view v-if="isCreator && isActive" class="btn ghost" @tap="showInvite = !showInvite">邀请</view>
         <view v-if="isCreator && isActive" class="btn danger" @tap="onCreatorAction('cancel')">取消</view>
         <view v-if="isCreator && isActive" class="btn primary" @tap="onCreatorAction('end')">结束</view>
@@ -437,6 +470,11 @@ function goModule(path: string) {
   margin-bottom: 12rpx;
   font-size: 29rpx;
   font-weight: 600;
+
+  &__ops {
+    display: flex;
+    gap: 20rpx;
+  }
 }
 
 .link {

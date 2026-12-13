@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
+import { uploadAvatar } from '@/api/user'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { usePetStore } from '@/stores/pet'
 import { useMessageStore } from '@/stores/message'
+import { chooseAndCompressImage } from '@/utils/platform'
 import Avatar from '@/components/Avatar.vue'
 
 const authStore = useAuthStore()
@@ -41,6 +43,23 @@ function goSettings() {
   uni.navigateTo({ url: '/pages/user/settings' })
 }
 
+async function onChangeAvatar() {
+  if (!authStore.isLoggedIn) {
+    goLogin()
+    return
+  }
+  try {
+    const paths = await chooseAndCompressImage(1)
+    uni.showLoading({ title: '上传中...', mask: true })
+    await uploadAvatar(paths[0])
+    await authStore.fetchProfile()
+    uni.hideLoading()
+    uni.showToast({ title: '头像已更新', icon: 'success' })
+  } catch {
+    uni.hideLoading()
+  }
+}
+
 function goPets() {
   uni.navigateTo({ url: '/pages/pet/list' })
 }
@@ -65,9 +84,12 @@ function goMenu(item: (typeof menus)[0]) {
 <template>
   <view class="profile page">
     <view class="profile__header" :style="{ paddingTop: appStore.statusBarHeight + 24 + 'px' }">
-      <view v-if="authStore.isLoggedIn" class="user" @tap="goSettings">
-        <Avatar :src="authStore.avatar" :size="120" />
-        <view class="user__info">
+      <view v-if="authStore.isLoggedIn" class="user">
+        <view class="user__avatar" @tap="onChangeAvatar">
+          <Avatar :src="authStore.avatar" :size="120" />
+          <text class="user__avatar-tip">更换头像</text>
+        </view>
+        <view class="user__info" @tap="goSettings">
           <text class="user__name">{{ authStore.nickname }}</text>
           <text class="user__phone">{{ phoneDisplay }}</text>
         </view>
@@ -123,6 +145,18 @@ function goMenu(item: (typeof menus)[0]) {
 .user {
   display: flex;
   align-items: center;
+
+  &__avatar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  &__avatar-tip {
+    margin-top: 8rpx;
+    font-size: 20rpx;
+    color: rgba(255, 255, 255, 0.9);
+  }
 
   &__info {
     margin-left: 24rpx;

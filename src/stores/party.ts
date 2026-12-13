@@ -27,7 +27,17 @@ export const usePartyStore = defineStore('party', {
     async locateAndReport() {
       const location = await getCurrentLocation()
       this.location = location
-      await reportLocation(location)
+      const result = await reportLocation(location)
+      const autoIds = result?.auto_checked_party_ids || []
+      if (autoIds.length) {
+        uni.showToast({
+          title: autoIds.length === 1 ? '已进入场地，自动签到' : `已自动签到 ${autoIds.length} 场聚会`,
+          icon: 'none'
+        })
+        if (this.current && autoIds.includes(this.current.id)) {
+          await this.fetchDetail(this.current.id)
+        }
+      }
       return location
     },
 
@@ -53,7 +63,7 @@ export const usePartyStore = defineStore('party', {
       return this.current
     },
 
-    applySocketEvent(event: PartySocketEvent) {
+    applySocketEvent(event: PartySocketEvent, myUserId?: number) {
       if (!this.current) return
       if (event.event === 'party_status') {
         this.current.status = event.status
@@ -65,6 +75,9 @@ export const usePartyStore = defineStore('party', {
           member.status = event.status
           member.checkin_time = event.checkin_time
         }
+        if (myUserId && event.user_id === myUserId) {
+          this.current.my_status = event.status
+        }
         return
       }
       if (event.event === 'location') {
@@ -74,6 +87,9 @@ export const usePartyStore = defineStore('party', {
           member.longitude = event.longitude
           member.status = event.status
           member.eta_minutes = event.eta_minutes
+        }
+        if (myUserId && event.user_id === myUserId) {
+          this.current.my_status = event.status
         }
       }
     },

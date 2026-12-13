@@ -12,7 +12,11 @@ type Tab = 'nearby' | 'mine' | 'invitations'
 const partyStore = usePartyStore()
 const active = ref<Tab>('nearby')
 const radius = ref(3000)
-const radiusOptions = [1000, 3000, 5000, 10000]
+const radiusOptions = [500, 1000, 3000, 5000, 10000, 20000]
+
+function radiusLabel(value: number) {
+  return value >= 1000 ? `${value / 1000}KM` : `${value}m`
+}
 
 const tabs = computed(() => [
   { key: 'nearby' as const, label: '附近' },
@@ -101,7 +105,7 @@ function goVenues() {
         :value="radiusOptions.indexOf(radius)"
         @change="onRadiusChange"
       >
-        <view class="radius">{{ radius / 1000 }}KM ▾</view>
+        <view class="radius">{{ radiusLabel(radius) }} ▾</view>
       </picker>
     </view>
 

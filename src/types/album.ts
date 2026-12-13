@@ -16,7 +16,8 @@ export interface AlbumOssToken {
 
 export interface AlbumUploadToken {
   upload_id: string
-  oss_token: AlbumOssToken
+  /** 当前多为占位 STS；确认时必须原样带回 upload_id 和 object_key */
+  oss_token: AlbumOssToken | string
   bucket: string
   region: string
   object_key: string

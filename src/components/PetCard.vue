@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LIFE_STATUS_LABEL } from '@/utils/pet-health'
 import type { PetListItem } from '@/types'
 
 defineProps<{
@@ -18,8 +19,16 @@ const emit = defineEmits<{
       mode="aspectFill"
     />
     <view class="pet-card__body">
-      <text class="pet-card__name">{{ pet.name }}</text>
-      <text class="pet-card__meta">{{ pet.breed || '品种未填' }}</text>
+      <view class="pet-card__name-row">
+        <text class="pet-card__name">{{ pet.name }}</text>
+        <text v-if="pet.status && pet.status !== 1" class="pet-card__status">
+          {{ LIFE_STATUS_LABEL[pet.status] }}
+        </text>
+      </view>
+      <text class="pet-card__meta">
+        {{ pet.breed || '品种未填' }}
+        <template v-if="pet.weight != null"> · {{ pet.weight }} kg</template>
+      </text>
     </view>
     <u-icon name="arrow-right" color="#CCCCCC" size="14" />
   </view>
@@ -48,12 +57,25 @@ const emit = defineEmits<{
     overflow: hidden;
   }
 
+  &__name-row {
+    display: flex;
+    align-items: center;
+    gap: 10rpx;
+    margin-bottom: 8rpx;
+  }
+
   &__name {
-    display: block;
     font-size: 32rpx;
     font-weight: 600;
     color: $text-primary;
-    margin-bottom: 8rpx;
+  }
+
+  &__status {
+    padding: 2rpx 10rpx;
+    border-radius: 12rpx;
+    font-size: 20rpx;
+    color: $text-secondary;
+    background: $bg-color;
   }
 
   &__meta {

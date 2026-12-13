@@ -1,19 +1,30 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { createPet, updatePet, getPetDetail } from '@/api/pet'
 import { uploadFile } from '@/api/request'
 import { requireLogin } from '@/utils/permission'
 import { chooseAndCompressImage } from '@/utils/platform'
 import { usePetStore } from '@/stores/pet'
-import type { PetSpecies, VaccineStatus } from '@/types'
+import { normalizeSpecies } from '@/utils/pet-health'
+import type { Pet, PetActivityLevel, PetLifeStatus, PetSpecies, VaccineStatus } from '@/types'
 
 const SPECIES_OPTIONS = [
   { label: '狗', value: 'dog' },
   { label: '猫', value: 'cat' },
-  { label: '鸟', value: 'bird' },
-  { label: '兔', value: 'rabbit' },
   { label: '其他', value: 'other' }
+]
+
+const ACTIVITY_OPTIONS = [
+  { label: '低', value: 1 },
+  { label: '中', value: 2 },
+  { label: '高', value: 3 }
+]
+
+const LIFE_STATUS_OPTIONS = [
+  { label: '在世', value: 1 },
+  { label: '去世', value: 2 },
+  { label: '送养', value: 3 }
 ]
 
 const GENDER_OPTIONS = [
@@ -45,54 +56,114 @@ const form = ref({
   description: '',
   is_neutered: false,
   vaccine_status: 0 as VaccineStatus,
-  is_default: false
+  is_default: false,
+  allergies: [] as string[],
+  chronic_conditions: [] as string[],
+  activity_level: 2 as PetActivityLevel,
+  status: 1 as PetLifeStatus,
+  microchip_no: ''
 })
 const saving = ref(false)
 const customTag = ref('')
+const allergyInput = ref('')
+const conditionInput = ref('')
 
 const speciesLabel = ref('狗')
 const genderLabel = ref('未知')
 const vaccineLabel = ref('未接种')
+const activityLabel = ref('中')
+const lifeStatusLabel = ref('在世')
+const loaded = ref(false)
+
+function pagePetId() {
+  const pages = getCurrentPages()
+  const current = pages[pages.length - 1] as { options?: { id?: string } }
+  return Number(current?.options?.id || id.value || 0)
+}
+
+function applyPet(pet: Pet) {
+  form.value = {
+    name: pet.name,
+    avatar: pet.avatar_url || pet.avatar || '',
+    species: normalizeSpecies(pet.species),
+    breed: pet.breed || '',
+    gender: pet.gender ?? 0,
+    birthday: pet.birthday || '',
+    weight: pet.weight ?? undefined,
+    photos: pet.photos || [],
+    personality: pet.personality || [],
+    description: pet.description || '',
+    is_neutered: !!pet.is_neutered,
+    vaccine_status: (pet.vaccine_status ?? 0) as VaccineStatus,
+    is_default: !!pet.is_default,
+    allergies: pet.allergies || [],
+    chronic_conditions: pet.chronic_conditions || [],
+    activity_level: (pet.activity_level ?? 2) as PetActivityLevel,
+    status: (pet.status ?? 1) as PetLifeStatus,
+    microchip_no: pet.microchip_no || ''
+  }
+  speciesLabel.value =
+    SPECIES_OPTIONS.find((s) => s.value === form.value.species)?.label || '其他'
+  genderLabel.value =
+    GENDER_OPTIONS.find((g) => g.value === form.value.gender)?.label || '未知'
+  vaccineLabel.value =
+    VACCINE_OPTIONS.find((v) => v.value === form.value.vaccine_status)?.label || '未接种'
+  activityLabel.value =
+    ACTIVITY_OPTIONS.find((v) => v.value === form.value.activity_level)?.label || '中'
+  lifeStatusLabel.value =
+    LIFE_STATUS_OPTIONS.find((v) => v.value === form.value.status)?.label || '在世'
+}
+
+async function loadPet(petId: number) {
+  const pet = await getPetDetail(petId)
+  applyPet(pet)
+  loaded.value = true
+}
 
 onLoad(async (query) => {
   if (!requireLogin()) return
   if (query?.id) {
     id.value = Number(query.id)
     uni.setNavigationBarTitle({ title: '编辑宠物' })
-    const pet = await getPetDetail(id.value)
-    form.value = {
-      name: pet.name,
-      avatar: pet.avatar_url || pet.avatar || '',
-      species: pet.species || 'dog',
-      breed: pet.breed || '',
-      gender: pet.gender ?? 0,
-      birthday: pet.birthday || '',
-      weight: pet.weight ?? undefined,
-      photos: pet.photos || [],
-      personality: pet.personality || [],
-      description: pet.description || '',
-      is_neutered: !!pet.is_neutered,
-      vaccine_status: (pet.vaccine_status ?? 0) as VaccineStatus,
-      is_default: !!pet.is_default
-    }
-    speciesLabel.value =
-      SPECIES_OPTIONS.find((s) => s.value === form.value.species)?.label || form.value.species
-    genderLabel.value =
-      GENDER_OPTIONS.find((g) => g.value === form.value.gender)?.label || '未知'
-    vaccineLabel.value =
-      VACCINE_OPTIONS.find((v) => v.value === form.value.vaccine_status)?.label || '未接种'
+    await loadPet(id.value)
   } else {
     uni.setNavigationBarTitle({ title: '添加宠物' })
+    loaded.value = true
+  }
+})
+
+onShow(async () => {
+  const petId = pagePetId()
+  if (!petId) return
+  id.value = petId
+  // chooseImage 返回后页面可能重建，onLoad 不会再跑，表单会空掉
+  if (!loaded.value || !form.value.name) {
+    await loadPet(petId)
   }
 })
 
 async function onChooseAvatar() {
   try {
     const paths = await chooseAndCompressImage(1)
+    uni.showLoading({ title: '上传中...', mask: true })
     const result = await uploadFile(paths[0], { type: 'pet_image' })
+    const petId = pagePetId()
+    if (petId) {
+      id.value = petId
+      if (!form.value.name) {
+        await loadPet(petId)
+      }
+      await updatePet(petId, { avatar: result.url })
+      form.value.avatar = result.url
+      await petStore.fetchList(true)
+      uni.hideLoading()
+      uni.showToast({ title: '头像已更新', icon: 'success' })
+      return
+    }
     form.value.avatar = result.url
+    uni.hideLoading()
   } catch {
-    // ignore
+    uni.hideLoading()
   }
 }
 
@@ -146,7 +217,7 @@ function addCustomTag() {
 function onSpeciesChange(e: { detail: { value: string } }) {
   const opt = SPECIES_OPTIONS[Number(e.detail.value)]
   if (opt) {
-    form.value.species = opt.value
+    form.value.species = opt.value as PetSpecies
     speciesLabel.value = opt.label
   }
 }
@@ -171,6 +242,47 @@ function onBirthdayChange(e: { detail: { value: string } }) {
   form.value.birthday = e.detail.value
 }
 
+function onActivityChange(e: { detail: { value: string } }) {
+  const opt = ACTIVITY_OPTIONS[Number(e.detail.value)]
+  if (opt) {
+    form.value.activity_level = opt.value as PetActivityLevel
+    activityLabel.value = opt.label
+  }
+}
+
+function onLifeStatusChange(e: { detail: { value: string } }) {
+  const opt = LIFE_STATUS_OPTIONS[Number(e.detail.value)]
+  if (opt) {
+    form.value.status = opt.value as PetLifeStatus
+    lifeStatusLabel.value = opt.label
+  }
+}
+
+function toggleListItem(list: string[], value: string, max = 10) {
+  const tag = value.trim()
+  if (!tag) return
+  const idx = list.indexOf(tag)
+  if (idx >= 0) {
+    list.splice(idx, 1)
+    return
+  }
+  if (list.length >= max) {
+    uni.showToast({ title: `最多 ${max} 项`, icon: 'none' })
+    return
+  }
+  list.push(tag)
+}
+
+function addAllergy() {
+  toggleListItem(form.value.allergies, allergyInput.value)
+  allergyInput.value = ''
+}
+
+function addCondition() {
+  toggleListItem(form.value.chronic_conditions, conditionInput.value)
+  conditionInput.value = ''
+}
+
 function onNeuteredChange(e: Event) {
   form.value.is_neutered = !!(e as unknown as { detail?: { value?: boolean } }).detail?.value
 }
@@ -180,6 +292,11 @@ function onDefaultChange(e: Event) {
 }
 
 async function onSave() {
+  const petId = pagePetId()
+  if (petId) id.value = petId
+  if (petId && !form.value.name.trim()) {
+    await loadPet(petId)
+  }
   if (!form.value.name.trim()) {
     uni.showToast({ title: '请输入宠物名字', icon: 'none' })
     return
@@ -199,10 +316,15 @@ async function onSave() {
       description: form.value.description.trim() || undefined,
       is_neutered: form.value.is_neutered,
       vaccine_status: form.value.vaccine_status,
-      is_default: form.value.is_default
+      is_default: form.value.is_default,
+      allergies: form.value.allergies,
+      chronic_conditions: form.value.chronic_conditions,
+      activity_level: form.value.activity_level,
+      status: form.value.status,
+      microchip_no: form.value.microchip_no.trim() || undefined
     }
-    if (id.value) {
-      await updatePet(id.value, payload)
+    if (petId) {
+      await updatePet(petId, payload)
     } else {
       await createPet(payload)
     }
@@ -267,6 +389,22 @@ async function onSave() {
         <text class="label">默认名片</text>
         <switch :checked="form.is_default" color="#4CAF50" @change="onDefaultChange" />
       </view>
+      <view class="field">
+        <text class="label">活跃度</text>
+        <picker :range="ACTIVITY_OPTIONS" range-key="label" @change="onActivityChange">
+          <view class="input">{{ activityLabel }}</view>
+        </picker>
+      </view>
+      <view class="field">
+        <text class="label">档案状态</text>
+        <picker :range="LIFE_STATUS_OPTIONS" range-key="label" @change="onLifeStatusChange">
+          <view class="input">{{ lifeStatusLabel }}</view>
+        </picker>
+      </view>
+      <view class="field">
+        <text class="label">芯片号</text>
+        <input v-model="form.microchip_no" class="input" maxlength="64" placeholder="可选" />
+      </view>
     </view>
 
     <view class="block">
@@ -304,6 +442,42 @@ async function onSave() {
       <view class="tag-input">
         <input v-model="customTag" maxlength="8" placeholder="自定义标签" @confirm="addCustomTag" />
         <text class="tag-input__btn" @tap="addCustomTag">添加</text>
+      </view>
+    </view>
+
+    <view class="block">
+      <text class="block__title">过敏源</text>
+      <view class="tags">
+        <view
+          v-for="tag in form.allergies"
+          :key="tag"
+          class="tag active"
+          @tap="toggleListItem(form.allergies, tag)"
+        >
+          {{ tag }}
+        </view>
+      </view>
+      <view class="tag-input">
+        <input v-model="allergyInput" maxlength="20" placeholder="如花粉、鸡肉" @confirm="addAllergy" />
+        <text class="tag-input__btn" @tap="addAllergy">添加</text>
+      </view>
+    </view>
+
+    <view class="block">
+      <text class="block__title">慢性病</text>
+      <view class="tags">
+        <view
+          v-for="tag in form.chronic_conditions"
+          :key="tag"
+          class="tag active"
+          @tap="toggleListItem(form.chronic_conditions, tag)"
+        >
+          {{ tag }}
+        </view>
+      </view>
+      <view class="tag-input">
+        <input v-model="conditionInput" maxlength="20" placeholder="如肾病、关节炎" @confirm="addCondition" />
+        <text class="tag-input__btn" @tap="addCondition">添加</text>
       </view>
     </view>
 

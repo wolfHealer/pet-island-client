@@ -71,9 +71,17 @@ export class PartySocket {
     task.onError(() => {
       this.onState?.(false)
     })
-    task.onClose(() => {
+    task.onClose((res?: { code?: number; reason?: string }) => {
       this.task = null
       this.onState?.(false)
+      const code = res?.code
+      if (code === 4401 || code === 4403 || code === 4404) {
+        this.closedByUser = true
+        const title =
+          code === 4401 ? '登录已失效' : code === 4404 ? '你不在这场聚会中' : '无法进入实时大厅'
+        uni.showToast({ title, icon: 'none' })
+        return
+      }
       if (!this.closedByUser) {
         this.reconnectTimer = setTimeout(() => this.connect(), 3000)
       }
@@ -90,7 +98,7 @@ export class PartySocket {
     this.send({ event: 'location', ...location })
   }
 
-  sendStatus(status: PartyMemberStatus, location?: Coordinates) {
+  sendStatus(status: PartyMemberStatus, location?: Coordinates & { auto?: boolean }) {
     this.send({ event: 'status', status, ...location })
   }
 

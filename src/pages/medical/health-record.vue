@@ -1,30 +1,43 @@
 <script setup lang="ts">
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { usePetStore } from '@/stores/pet'
 import { requireLogin } from '@/utils/permission'
+import { ACTIVITY_LABEL, LIFE_STATUS_LABEL } from '@/utils/pet-health'
 import HealthCard from '@/components/HealthCard.vue'
 import Empty from '@/components/Empty.vue'
+import type { PetListItem } from '@/types'
 
 const petStore = usePetStore()
 
-onLoad(async () => {
+async function loadPets() {
   if (!requireLogin('/pages/medical/health-record')) return
-  if (!petStore.list.length) {
-    await petStore.fetchList()
-  }
-})
+  await petStore.fetchList()
+}
 
-function goDetail(id: number) {
-  uni.navigateTo({ url: `/pages/pet/detail?id=${id}` })
+onLoad(loadPets)
+onShow(loadPets)
+
+function goHealth(pet: PetListItem) {
+  uni.navigateTo({ url: `/pages/pet/health?id=${pet.id}` })
+}
+
+function desc(pet: PetListItem) {
+  const parts = [
+    pet.breed || '品种未填',
+    LIFE_STATUS_LABEL[pet.status ?? 1],
+    `活跃度${ACTIVITY_LABEL[pet.activity_level ?? 2] || '中'}`
+  ]
+  if (pet.allergies?.length) parts.push(`过敏 ${pet.allergies.join('、')}`)
+  return parts.join(' · ')
 }
 </script>
 
 <template>
   <view class="page record">
-    <view class="section-title">宠物健康档案</view>
+    <view class="section-title">选择宠物查看健康档案</view>
     <template v-if="petStore.list.length">
-      <view v-for="pet in petStore.list" :key="pet.id" @tap="goDetail(pet.id)">
-        <HealthCard :title="pet.name" :desc="pet.breed || '点击查看健康记录'" />
+      <view v-for="pet in petStore.list" :key="pet.id" @tap="goHealth(pet)">
+        <HealthCard :title="pet.name" :desc="desc(pet)" />
       </view>
     </template>
     <Empty v-else text="暂无健康档案，请先添加宠物" />

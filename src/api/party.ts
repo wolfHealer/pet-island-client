@@ -8,6 +8,7 @@ import type {
   PartyCreateResult,
   PartyDetail,
   PartyMember,
+  PartyMemberStatus,
   PartyMessage,
   PartyMessageType,
   PartyPark
@@ -75,7 +76,7 @@ function partyAction<T = null>(id: number, action: string, data?: unknown) {
 }
 
 export function joinParty(id: number) {
-  return partyAction<{ id: number; status: string }>(id, 'join')
+  return partyAction<{ id: number; status: PartyMemberStatus }>(id, 'join')
 }
 
 export function rejectParty(id: number) {
@@ -83,11 +84,11 @@ export function rejectParty(id: number) {
 }
 
 export function departParty(id: number) {
-  return partyAction<{ status: string }>(id, 'depart')
+  return partyAction<{ status: PartyMemberStatus }>(id, 'depart')
 }
 
 export function checkinParty(id: number, data: Coordinates & { auto?: boolean }) {
-  return partyAction<{ status: string; distance_m: number; auto: boolean }>(
+  return partyAction<{ status: PartyMemberStatus; distance_m: number; auto: boolean }>(
     id,
     'checkin',
     data
@@ -136,5 +137,13 @@ export function sendPartyMessage(
     url: `/parties/${id}/messages`,
     method: 'POST',
     data: { content, msg_type: msgType }
+  })
+}
+
+/** 作者或发起者可删；系统消息只有发起者能删 */
+export function deletePartyMessage(partyId: number, messageId: number) {
+  return request<null>({
+    url: `/parties/${partyId}/messages/${messageId}`,
+    method: 'DELETE'
   })
 }

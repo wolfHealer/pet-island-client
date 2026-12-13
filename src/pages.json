@@ -18,7 +18,7 @@
     {
       "path": "pages/medical/index",
       "style": {
-        "navigationBarTitleText": "医疗"
+        "navigationBarTitleText": "服务"
       }
     },
     {
@@ -73,6 +73,12 @@
       }
     },
     {
+      "path": "pages/pet/health",
+      "style": {
+        "navigationBarTitleText": "健康档案"
+      }
+    },
+    {
       "path": "pages/community/detail",
       "style": {
         "navigationBarTitleText": "动态详情"
@@ -101,6 +107,12 @@
       "path": "pages/party/detail",
       "style": {
         "navigationBarTitleText": "聚会大厅"
+      }
+    },
+    {
+      "path": "pages/party/members",
+      "style": {
+        "navigationBarTitleText": "聚会成员"
       }
     },
     {

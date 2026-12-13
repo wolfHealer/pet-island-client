@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
-import { getPartyMessages, sendPartyMessage } from '@/api/party'
+import { deletePartyMessage, getPartyMessages, sendPartyMessage } from '@/api/party'
 import { uploadFile } from '@/api/request'
 import { useAuthStore } from '@/stores/auth'
+import { usePartyStore } from '@/stores/party'
+import { canPartyChat } from '@/utils/party'
 import { chooseAndCompressImage } from '@/utils/platform'
 import { PartySocket } from '@/utils/party-socket'
 import type { PartyMessage, PartySocketEvent } from '@/types/party'
 
 const authStore = useAuthStore()
+const partyStore = usePartyStore()
 const partyId = ref(0)
 const messages = ref<PartyMessage[]>([])
 const input = ref('')
@@ -20,6 +23,9 @@ let socket: PartySocket | null = null
 onLoad(async (query) => {
   partyId.value = Number(query?.id)
   if (!partyId.value) return
+  if (!partyStore.current || partyStore.current.id !== partyId.value) {
+    await partyStore.fetchDetail(partyId.value).catch(() => {})
+  }
   try {
     const result = await getPartyMessages(partyId.value)
     messages.value = result.items || []
@@ -56,7 +62,34 @@ async function scrollToBottom() {
   scrollInto.value = last ? `party-message-${last.id}` : ''
 }
 
+function canDelete(message: PartyMessage) {
+  const myId = authStore.user?.id
+  const isCreator = partyStore.current?.creator_id === myId
+  if (message.msg_type === 'system' || !message.user_id) return isCreator
+  return isCreator || message.user_id === myId
+}
+
+function onDelete(message: PartyMessage) {
+  if (!canDelete(message)) return
+  uni.showModal({
+    title: '删除这条消息？',
+    success: async (res) => {
+      if (!res.confirm) return
+      try {
+        await deletePartyMessage(partyId.value, message.id)
+        messages.value = messages.value.filter((item) => item.id !== message.id)
+      } catch {
+        // handled
+      }
+    }
+  })
+}
+
 async function sendText() {
+  if (!canPartyChat(partyStore.current?.my_status)) {
+    uni.showToast({ title: '参加后才能发言', icon: 'none' })
+    return
+  }
   const content = input.value.trim()
   if (!content || sending.value) return
   sending.value = true
@@ -76,6 +109,10 @@ async function sendText() {
 }
 
 async function sendImage() {
+  if (!canPartyChat(partyStore.current?.my_status)) {
+    uni.showToast({ title: '参加后才能发言', icon: 'none' })
+    return
+  }
   if (sending.value) return
   sending.value = true
   try {
@@ -130,10 +167,11 @@ function playVoice(url: string) {
         class="message"
         :class="{
           mine: message.user_id === authStore.user?.id,
-          system: message.msg_type === 'system'
+          system: message.msg_type === 'system' || !message.user_id
         }"
+        @longpress="onDelete(message)"
       >
-        <text v-if="message.msg_type !== 'system'" class="message__name">
+        <text v-if="message.msg_type !== 'system' && message.user_id" class="message__name">
           {{ message.nickname || '宠友' }}
         </text>
         <view class="message__bubble">

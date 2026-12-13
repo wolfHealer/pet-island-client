@@ -21,5 +21,5 @@ export interface PartyPetCardListResult {
 export interface PetCardLikeResult {
   pet_id: number
   like_count: number
-  my_liked_emoji: string
+  my_liked_emoji: string | null
 }

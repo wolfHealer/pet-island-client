@@ -33,7 +33,9 @@ const form = ref({
   radius: 3000 as (typeof radii)[number],
   max_members: 50,
   pet_type_filter: null as PartyPetFilter | null,
-  visibility: 'public' as PartyVisibility
+  visibility: 'public' as PartyVisibility,
+  start_date: '',
+  start_time: ''
 })
 
 const filterLabel = computed(
@@ -106,6 +108,14 @@ function onVisibilityChange(event: { detail: { value: string } }) {
   form.value.visibility = visibilities[Number(event.detail.value)]?.value || 'public'
 }
 
+function onStartDateChange(event: { detail: { value: string } }) {
+  form.value.start_date = event.detail.value
+}
+
+function onStartTimeChange(event: { detail: { value: string } }) {
+  form.value.start_time = event.detail.value
+}
+
 async function onSubmit() {
   if (!form.value.title.trim()) {
     uni.showToast({ title: '请输入聚会标题', icon: 'none' })
@@ -122,11 +132,21 @@ async function onSubmit() {
   if (submitting.value) return
   submitting.value = true
   try {
+    const startTime =
+      form.value.start_date && form.value.start_time
+        ? `${form.value.start_date}T${form.value.start_time}:00`
+        : undefined
     const result = await createParty({
-      ...form.value,
       title: form.value.title.trim(),
       description: form.value.description.trim() || undefined,
-      start_time: null
+      location_name: form.value.location_name.trim(),
+      latitude: form.value.latitude,
+      longitude: form.value.longitude,
+      radius: form.value.radius,
+      max_members: form.value.max_members,
+      pet_type_filter: form.value.pet_type_filter || undefined,
+      visibility: form.value.visibility,
+      start_time: startTime
     })
     uni.showToast({
       title: result.invited_count ? `已邀请 ${result.invited_count} 位附近宠友` : '发起成功',
@@ -194,7 +214,9 @@ async function onSubmit() {
             @tap="choosePark(park)"
           >
             <text class="park__name">{{ park.name }}</text>
-            <text class="park__distance">距你 {{ Math.round(park.distance_m) }}m</text>
+            <text class="park__distance">
+              {{ park.city || '附近' }} · {{ Math.round(park.distance_m) }}m
+            </text>
           </view>
         </view>
       </scroll-view>
@@ -225,6 +247,18 @@ async function onSubmit() {
         <view class="field">
           <text class="field__label">可见范围</text>
           <text>{{ visibilityLabel }} ›</text>
+        </view>
+      </picker>
+      <picker mode="date" :value="form.start_date" @change="onStartDateChange">
+        <view class="field">
+          <text class="field__label">开始日期</text>
+          <text>{{ form.start_date || '现在开始' }} ›</text>
+        </view>
+      </picker>
+      <picker v-if="form.start_date" mode="time" :value="form.start_time" @change="onStartTimeChange">
+        <view class="field">
+          <text class="field__label">开始时间</text>
+          <text>{{ form.start_time || '请选择' }} ›</text>
         </view>
       </picker>
     </view>

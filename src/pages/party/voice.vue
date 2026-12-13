@@ -226,7 +226,7 @@ function avatarOf(item: VoiceMemberBrief) {
       <view class="avatars">
         <view v-for="item in speakers" :key="item.user_id" class="person" :class="{ speaking: item.is_speaking }">
           <image :src="avatarOf(item)" mode="aspectFill" />
-          <text>{{ item.nickname || '宠友' }}</text>
+          <text>{{ item.nickname || '宠友' }}{{ item.is_muted ? ' · 静音' : '' }}</text>
         </view>
         <text v-if="!speakers.length" class="empty">暂无上麦</text>
       </view>

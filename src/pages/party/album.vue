@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import {
   addAlbumComment,
+  deleteAlbumComment,
   deleteAlbumMedia,
   getAlbumComments,
   getPartyAlbum,
@@ -32,6 +33,7 @@ const comments = ref<AlbumComment[]>([])
 const commentMedia = ref<AlbumMedia | null>(null)
 const commentText = ref('')
 const sendingComment = ref(false)
+const playingVideo = ref('')
 let socket: PartySocket | null = null
 
 const checkedIn = computed(() => partyStore.current?.my_status === 'CHECKED_IN')
@@ -71,7 +73,7 @@ async function load(reset = false) {
     })
     album.value = res.album || album.value
     total.value = res.total || 0
-    const items = res.list || []
+    const items = (res.list || []).filter((item) => item.status !== 0 && item.status !== 'deleted')
     list.value = reset ? items : [...list.value, ...items]
     if (items.length < 20) finished.value = true
     else page.value += 1
@@ -105,7 +107,7 @@ function coverOf(item: AlbumMedia) {
 
 function preview(item: AlbumMedia) {
   if (item.media_type === 'video') {
-    uni.previewImage({ urls: [coverOf(item)] })
+    playingVideo.value = item.url
     return
   }
   const urls = list.value.filter((media) => media.media_type === 'photo').map((media) => media.url)
@@ -192,6 +194,28 @@ function closeComments() {
   comments.value = []
 }
 
+function canDeleteComment(item: AlbumComment) {
+  return item.user_id === myUserId.value || isCreator.value
+}
+
+function onDeleteComment(item: AlbumComment) {
+  const media = commentMedia.value
+  if (!media || !canDeleteComment(item)) return
+  uni.showModal({
+    title: '删除这条评论？',
+    success: async (res) => {
+      if (!res.confirm) return
+      try {
+        await deleteAlbumComment(partyId.value, media.media_id, item.id)
+        comments.value = comments.value.filter((row) => row.id !== item.id)
+        media.comment_count = Math.max((media.comment_count || 1) - 1, 0)
+      } catch {
+        // handled
+      }
+    }
+  })
+}
+
 async function sendComment() {
   const media = commentMedia.value
   const content = commentText.value.trim()
@@ -243,12 +267,19 @@ async function sendComment() {
       <view class="fab__btn ghost" @tap="onUpload('video')">传视频</view>
     </view>
 
+    <view v-if="playingVideo" class="mask" @tap="playingVideo = ''">
+      <video class="player" :src="playingVideo" controls autoplay @tap.stop />
+    </view>
+
     <view v-if="commentMedia" class="mask" @tap="closeComments">
       <view class="sheet" @tap.stop>
         <text class="sheet__title">评论</text>
         <scroll-view scroll-y class="sheet__list">
           <view v-for="item in comments" :key="item.id" class="comment">
-            <text class="comment__name">{{ item.nickname || '宠友' }}</text>
+            <view class="comment__head">
+              <text class="comment__name">{{ item.nickname || '宠友' }}</text>
+              <text v-if="canDeleteComment(item)" class="danger" @tap="onDeleteComment(item)">删除</text>
+            </view>
             <text>{{ item.content }}</text>
           </view>
           <view v-if="!comments.length" class="empty">还没有评论</view>
@@ -428,16 +459,26 @@ async function sendComment() {
   }
 }
 
+.player {
+  width: 100%;
+  height: 420rpx;
+  background: #000;
+}
+
 .comment {
   padding: 16rpx 0;
   border-bottom: 1rpx solid $border-color;
   font-size: 26rpx;
 
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6rpx;
+  }
+
   &__name {
-    display: block;
     color: $text-placeholder;
     font-size: 22rpx;
-    margin-bottom: 6rpx;
   }
 }
 </style>

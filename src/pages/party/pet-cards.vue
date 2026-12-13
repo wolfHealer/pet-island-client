@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
-import { getPartyPetCards, likePartyPetCard } from '@/api/pet'
+import { getPartyPetCards, likePartyPetCard, unlikePartyPetCard } from '@/api/pet'
 import { useAuthStore } from '@/stores/auth'
 import { PartySocket } from '@/utils/party-socket'
 import { PET_CARD_EMOJIS, SPECIES_LABEL, VACCINE_LABEL, parsePartyId } from '@/utils/party'
@@ -63,10 +63,12 @@ function statusText(status?: string | null) {
   const map: Record<string, string> = {
     checked_in: '已签到',
     CHECKED_IN: '已签到',
-    en_route: '在路上',
-    EN_ROUTE: '在路上',
+    en_route: '已出发',
+    EN_ROUTE: '已出发',
     joined: '已参加',
-    JOINED: '已参加'
+    JOINED: '已参加',
+    invited: '已邀请',
+    INVITED: '已邀请'
   }
   return status ? map[status] || status : ''
 }
@@ -75,7 +77,10 @@ async function onLike(card: PartyPetCard, emoji: string) {
   if (liking.value) return
   liking.value = card.id
   try {
-    const res = await likePartyPetCard(partyId.value, card.id, emoji)
+    const res =
+      card.my_liked_emoji === emoji
+        ? await unlikePartyPetCard(partyId.value, card.id)
+        : await likePartyPetCard(partyId.value, card.id, emoji)
     card.like_count = res.like_count
     card.my_liked_emoji = res.my_liked_emoji
   } catch {

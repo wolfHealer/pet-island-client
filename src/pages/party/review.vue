@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad, onShareAppMessage } from '@dcloudio/uni-app'
+import { onLoad, onShareAppMessage, onUnload } from '@dcloudio/uni-app'
 import { generatePartyReview, getPartyReview, sharePartyReview } from '@/api/review'
 import { useAuthStore } from '@/stores/auth'
 import { usePartyStore } from '@/stores/party'
@@ -22,6 +22,7 @@ const review = ref<PartyReview | null>(null)
 const loading = ref(false)
 const generating = ref(false)
 const missing = ref(false)
+let pollTimer: ReturnType<typeof setTimeout> | null = null
 
 const isCreator = computed(() => partyStore.current?.creator_id === authStore.user?.id)
 const canGenerate = computed(
@@ -37,6 +38,10 @@ onLoad(async (query) => {
     await partyStore.fetchDetail(partyId.value).catch(() => {})
   }
   await load()
+})
+
+onUnload(() => {
+  if (pollTimer) clearTimeout(pollTimer)
 })
 
 onShareAppMessage(() => ({
@@ -56,6 +61,12 @@ async function load() {
   missing.value = false
   try {
     review.value = await getPartyReview(partyId.value)
+    if (review.value?.status === 'generating') {
+      generating.value = true
+      pollTimer = setTimeout(load, 2500)
+    } else {
+      generating.value = false
+    }
   } catch {
     review.value = null
     missing.value = true
@@ -68,12 +79,13 @@ async function onGenerate() {
   if (generating.value) return
   generating.value = true
   try {
-    await generatePartyReview(partyId.value)
+    const result = await generatePartyReview(partyId.value)
+    uni.showToast({
+      title: result.status === 'completed' ? '回顾已生成' : `正在生成，约 ${result.estimated_seconds || 5} 秒`,
+      icon: 'none'
+    })
     await load()
-    uni.showToast({ title: '回顾已生成', icon: 'success' })
   } catch {
-    // handled
-  } finally {
     generating.value = false
   }
 }
@@ -125,18 +137,27 @@ async function onShare() {
         />
         <view class="hero__meta">
           <text class="hero__code">{{ review.party_code || `聚会 #${review.party_id}` }}</text>
-          <text class="hero__status">{{ review.status === 'completed' ? '已生成' : review.status }}</text>
+          <text class="hero__status">
+            {{ review.status === 'completed' ? '已生成' : review.status === 'failed' ? '生成失败' : '生成中' }}
+          </text>
         </view>
       </view>
 
       <view class="card">
         <text class="card__title">本场数据</text>
         <view class="stats">
+          <view class="stat"><text>{{ stats.total_invited || 0 }}</text><text>邀请</text></view>
+          <view class="stat"><text>{{ stats.total_joined || 0 }}</text><text>参加</text></view>
           <view class="stat"><text>{{ stats.total_checked_in || 0 }}</text><text>签到</text></view>
           <view class="stat"><text>{{ stats.total_pets || 0 }}</text><text>宠物</text></view>
-          <view class="stat"><text>{{ stats.total_photos || 0 }}</text><text>照片</text></view>
-          <view class="stat"><text>{{ stats.duration_minutes || 0 }}</text><text>分钟</text></view>
         </view>
+        <view class="stats">
+          <view class="stat"><text>{{ stats.total_photos || 0 }}</text><text>照片</text></view>
+          <view class="stat"><text>{{ stats.total_videos || 0 }}</text><text>视频</text></view>
+          <view class="stat"><text>{{ stats.duration_minutes || 0 }}</text><text>分钟</text></view>
+          <view class="stat"><text>{{ stats.total_distance_km || 0 }}</text><text>公里</text></view>
+        </view>
+        <text v-if="review.share_count" class="share-count">已分享 {{ review.share_count }} 次</text>
       </view>
 
       <view class="card" v-if="highlights.first_checkin || highlights.top_photographer || highlights.most_popular_pet">
@@ -184,7 +205,9 @@ async function onShare() {
       </view>
 
       <view class="actions safe-bottom">
-        <view v-if="canGenerate" class="btn ghost" @tap="onGenerate">重新生成</view>
+        <view v-if="canGenerate" class="btn ghost" @tap="onGenerate">
+          {{ review.status === 'failed' ? '重新生成' : generating ? '生成中...' : '重新生成' }}
+        </view>
         <view class="btn primary" @tap="onShare">分享回顾</view>
       </view>
     </template>
@@ -247,6 +270,10 @@ async function onShare() {
 .stats {
   display: flex;
   justify-content: space-between;
+}
+
+.share-count {
+  font-size: 22rpx;
 }
 
 .stat {

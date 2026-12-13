@@ -83,3 +83,10 @@ export function getAlbumComments(partyId: number, mediaId: number) {
     method: 'GET'
   })
 }
+
+export function deleteAlbumComment(partyId: number, mediaId: number, commentId: number) {
+  return request<null>({
+    url: `/parties/${partyId}/album/media/${mediaId}/comments/${commentId}`,
+    method: 'DELETE'
+  })
+}
