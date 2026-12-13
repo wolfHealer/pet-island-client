@@ -54,7 +54,7 @@ async function onFavorite() {
         <text v-if="article.view_count != null">阅读 {{ article.view_count }}</text>
       </view>
     </view>
-    <text class="content">{{ article.content || '暂无正文' }}</text>
+    <rich-text class="content" :nodes="article.content || '<p>暂无正文</p>'" />
 
     <view class="actions safe-bottom">
       <view
@@ -107,7 +107,6 @@ async function onFavorite() {
   font-size: 30rpx;
   line-height: 1.8;
   color: $text-primary;
-  white-space: pre-wrap;
 }
 
 .actions {

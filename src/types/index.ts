@@ -209,7 +209,7 @@ export interface Message {
   createdAt?: string
 }
 
-/** GET /articles —— cover/category 表无对应列，固定 null */
+/** GET /articles —— category 表无对应列；cover 为封面 URL */
 export interface Article {
   id: number
   title: string
